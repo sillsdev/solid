@@ -152,6 +152,24 @@ namespace SolidGui.Tests.Model
             Assert.AreEqual(depth2, depth2SecondLine, "a field's later lines keep its indent");
         }
 
+        [TestCase(true, SfmEditorView.TabPositionFar)]
+        [TestCase(false, SfmEditorView.TabPositionNear)]
+        public void FormatRich_SetsTheTabStopOfTheCurrentView(bool showIndented, int expectedTabPixels)
+        {
+            var entry = NewEntry();
+            entry.Fields.Add(new SfmFieldModel("lx", "word", "\r\n", 0, false));
+            entry.Fields.Add(new SfmFieldModel("ge", "gloss", "\r\n", 1, false));
+            _model.EditorRecordFormatter.ShowIndented = !showIndented;
+            Format(new Record(entry, null));
+
+            _model.EditorRecordFormatter.ShowIndented = showIndented;
+            Format(new Record(entry, null));
+
+            SelectText("gloss");
+            Assert.That(_box.SelectionTabs.Length, Is.EqualTo(1));
+            Assert.That(_box.SelectionTabs[0], Is.InRange(expectedTabPixels - 1, expectedTabPixels + 1));
+        }
+
         [Test]
         public void FormatRich_RecordWithTenThousandFields_TakesUnderFiveSeconds()
         {
