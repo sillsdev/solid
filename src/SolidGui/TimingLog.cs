@@ -12,16 +12,18 @@ using Microsoft.Win32;
 namespace SolidGui
 {
     /// <summary>
-    /// Writes how long Solid's slow steps take to "Solid timing log.txt" in the user's Documents folder, so that a user
-    /// whose computer is slow can send us the file. Each line is flushed as it is written, so the file survives a crash
-    /// or a forced close. A failure to write is ignored: the log must never stop Solid from working.
+    /// Writes how long Solid's slow steps take to "Solid timing log.txt" in the folder of the dictionary file that the
+    /// user opens, so that a user whose computer is slow can send us the file. Until a dictionary is opened, the lines
+    /// are kept in memory; opening one writes them to its folder. Each line is flushed as it is written, so the file
+    /// survives a crash or a forced close. A failure to write is ignored: the log must never stop Solid from working.
     /// </summary>
     public static class TimingLog
     {
-        public static readonly string LogPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Solid timing log.txt");
+        public const string LogFileName = "Solid timing log.txt";
 
         private static readonly object _lock = new object();
+        private static string _logPath;
+        private static readonly StringBuilder _linesBeforeAFolder = new StringBuilder();
         private static readonly Stopwatch _sinceStart = Stopwatch.StartNew();
 
         [ThreadStatic] private static int _depth;
@@ -48,7 +50,35 @@ namespace SolidGui
                     Environment.CurrentManagedThreadId, new string(' ', 2 * Math.Max(0, _depth)), text);
                 lock (_lock)
                 {
-                    File.AppendAllText(LogPath, line + Environment.NewLine, Encoding.UTF8);
+                    if (_logPath == null)
+                        _linesBeforeAFolder.AppendLine(line);
+                    else
+                        File.AppendAllText(_logPath, line + Environment.NewLine, Encoding.UTF8);
+                }
+            }
+            catch (Exception)
+            {
+                // The log must never stop Solid from working.
+            }
+        }
+
+        /// <summary>
+        /// Makes the log go to the folder of the dictionary file at dictionaryPath, starting with any lines written
+        /// before Solid knew of a folder.
+        /// </summary>
+        public static void UseFolderOf(string dictionaryPath)
+        {
+            try
+            {
+                string folder = Path.GetDirectoryName(Path.GetFullPath(dictionaryPath));
+                lock (_lock)
+                {
+                    _logPath = Path.Combine(folder, LogFileName);
+                    if (_linesBeforeAFolder.Length > 0)
+                    {
+                        File.AppendAllText(_logPath, _linesBeforeAFolder.ToString(), Encoding.UTF8);
+                        _linesBeforeAFolder.Clear();
+                    }
                 }
             }
             catch (Exception)

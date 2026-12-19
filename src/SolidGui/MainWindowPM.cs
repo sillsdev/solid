@@ -409,6 +409,7 @@ namespace SolidGui
         public bool OpenDictionary(string dictionaryPath, string templatePath, bool forceUnicode)
         {
             bool saveSettings = false;
+            TimingLog.UseFolderOf(dictionaryPath);
             _realDictionaryPath = dictionaryPath; 
             string solidFilePath = SolidSettings.GetSettingsFilePathFromDictionaryPath(_realDictionaryPath);
             if (File.Exists(solidFilePath))
