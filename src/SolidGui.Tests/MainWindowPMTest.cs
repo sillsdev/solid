@@ -89,6 +89,36 @@ namespace SolidGui.Tests
             }
         }
 
+        [Test]
+        public void OpenDictionary_LooksUpWritingSystemsAgain()
+        {
+            // Another program can change the shared writing system folder between one opening and the next.
+            var original = AppWritingSystems.Lookup;
+            int lookups = 0;
+            AppWritingSystems.Lookup = new WritingSystemLookup(id => { lookups++; return null; });
+            try
+            {
+                using (var e = new EnvironmentForTest())
+                {
+                    var pm = new MainWindowPM();
+                    File.Copy(PathToMDFTemplate(pm), e.PathToSettingsFileThatGoesWithDictionary);
+                    e.WriteTwoEntryDictionary();
+                    AppWritingSystems.Lookup.Find("qaa");
+                    AppWritingSystems.Lookup.Find("qaa");
+                    Assert.AreEqual(1, lookups);
+
+                    pm.OpenDictionary(e.DictionaryPath, null, false);
+                    AppWritingSystems.Lookup.Find("qaa");
+
+                    Assert.AreEqual(2, lookups);
+                }
+            }
+            finally
+            {
+                AppWritingSystems.Lookup = original;
+            }
+        }
+
         //private void OpenDictionaryWithPreExistingSettings()
         //{
         //    File.Copy(PathToMDFTemplate, PathToSettingsFileThatGoesWithDictionary);

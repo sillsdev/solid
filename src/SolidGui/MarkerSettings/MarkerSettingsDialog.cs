@@ -273,7 +273,8 @@ namespace SolidGui.MarkerSettings
             else
             {
                 d.ShowDialog();
-            } 
+            }
+            AppWritingSystems.Lookup.Clear();
         }
 
         public void Cleanup()  //TODO: I would think this really belongs in this.Dispose(), but Palaso wants its stuff disposed sooner. -JMC
