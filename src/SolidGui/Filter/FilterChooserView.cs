@@ -80,7 +80,9 @@ namespace SolidGui.Filter
                 ListBox.SelectedObjectCollection sel = _warningFilterListBox.SelectedItems;
                 if (sel != null && sel.Count > 0)
                 {
-                    _model.ActiveWarningFilter = (RecordFilter)_warningFilterListBox.SelectedItem;
+                    var filter = (RecordFilter)_warningFilterListBox.SelectedItem;
+                    TimingLog.StartUserAction("click error filter \"" + filter.Name + "\" (" + filter.Count + " records)");
+                    _model.ActiveWarningFilter = filter;
                 }
             }
         }

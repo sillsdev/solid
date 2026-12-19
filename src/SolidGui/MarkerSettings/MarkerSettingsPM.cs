@@ -83,7 +83,7 @@ namespace SolidGui.MarkerSettings
             {
                 if (_activeMarkerFilter == value) return;
                 _activeMarkerFilter = value;
-                if (MarkerFilterChanged != null) MarkerFilterChanged.Invoke(this, new RecordFilterChangedEventArgs(_activeMarkerFilter));
+                TimingLog.Raise("MarkerFilterChanged", MarkerFilterChanged, this, new RecordFilterChangedEventArgs(_activeMarkerFilter));
             }
         }
 

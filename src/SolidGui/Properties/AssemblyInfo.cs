@@ -34,3 +34,5 @@ using System.Runtime.InteropServices;
 //
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
+// The installer workflow replaces this with the release's version, or with the PR and commit of a test build.
+[assembly: AssemblyInformationalVersion("1.0.0-local")]

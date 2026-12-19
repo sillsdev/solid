@@ -64,9 +64,12 @@ namespace SolidGui
 
                 _recordFilter = value;
                 
-                if ( currentRecordId == 0 || !_recordFilter.MoveToByID(currentRecordId) )
+                using (TimingLog.Measure("move to the record in filter " + (_recordFilter == null ? "(none)" : _recordFilter.Name)))
                 {
-                    if (_recordFilter != null) _recordFilter.MoveToFirst();
+                    if ( currentRecordId == 0 || !_recordFilter.MoveToByID(currentRecordId) )
+                    {
+                        if (_recordFilter != null) _recordFilter.MoveToFirst();
+                    }
                 }
 
                 // SendRecordChangedEvent();  // Currently redundant with the next event; disabled. -JMC 2013-10
@@ -99,12 +102,12 @@ namespace SolidGui
 
         private void SendRecordChangedEvent()
         {
-            if (RecordChanged != null) RecordChanged.Invoke(this, new RecordChangedEventArgs(CurrentRecord, _recordFilter));
+            TimingLog.Raise("RecordChanged", RecordChanged, this, new RecordChangedEventArgs(CurrentRecord, _recordFilter));
         }
 
         public void SendNavFilterChangedEvent()
         {
-            if (NavFilterChanged != null) NavFilterChanged.Invoke(this, new RecordFilterChangedEventArgs(_recordFilter));
+            TimingLog.Raise("NavFilterChanged", NavFilterChanged, this, new RecordFilterChangedEventArgs(_recordFilter));
         }
 
         public void MoveToLast()

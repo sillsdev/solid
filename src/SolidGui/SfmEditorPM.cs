@@ -203,7 +203,23 @@ namespace SolidGui
             sfmRecord.RemoveAll(rhs => rhs.Marker.StartsWith("+"));
         }
 
+        private readonly HashSet<string> _markersWhoseFontWasLogged = new HashSet<string>();
+
         public Font FontForMarker(string marker)
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            Font font = FontForMarkerTimed(marker);
+            TimingLog.FontForMarkerCalls++;
+            TimingLog.FontForMarkerTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            if (_markersWhoseFontWasLogged.Add(marker))
+            {
+                TimingLog.Write("font for \\{0} (writing system '{1}'): {2} {3}pt", marker,
+                    _model.Settings.FindOrCreateMarkerSetting(marker).WritingSystemRfc4646, font.Name, font.SizeInPoints);
+            }
+            return font;
+        }
+
+        private Font FontForMarkerTimed(string marker)
         {
             string writingSystemId = _model.Settings.FindOrCreateMarkerSetting(marker).WritingSystemRfc4646;
 
@@ -212,10 +228,13 @@ namespace SolidGui
             // Get the default font information from the writing system.
             if (!String.IsNullOrEmpty(writingSystemId))
             {
+                long wsStart = System.Diagnostics.Stopwatch.GetTimestamp();
                 IWritingSystemRepository repository = AppWritingSystems.WritingSystems;
-                if (repository.Contains(writingSystemId))
+                bool known = repository.Contains(writingSystemId);
+                WritingSystemDefinition definition = known ? repository.Get(writingSystemId) : null;
+                TimingLog.WritingSystemTicks += System.Diagnostics.Stopwatch.GetTimestamp() - wsStart;
+                if (known)
                 {
-                    WritingSystemDefinition definition = repository.Get(writingSystemId);
                     fontSize = (definition.DefaultFontSize < 10) ? 10 : definition.DefaultFontSize;
                     if (definition.DefaultFont != null)
                         return new Font(definition.DefaultFont.Name, fontSize);
@@ -233,7 +252,11 @@ namespace SolidGui
 
         private static bool FontIsInstalled(string name)
         {
-            return FontFamily.Families.Any(family => family.Name == name);
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool installed = FontFamily.Families.Any(family => family.Name == name);
+            TimingLog.FontListChecks++;
+            TimingLog.FontListTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            return installed;
         }
     }
 }

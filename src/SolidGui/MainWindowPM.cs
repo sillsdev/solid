@@ -409,11 +409,14 @@ namespace SolidGui
         public bool OpenDictionary(string dictionaryPath, string templatePath, bool forceUnicode)
         {
             bool saveSettings = false;
+            TimingLog.UseFolderOf(dictionaryPath);
             _realDictionaryPath = dictionaryPath; 
             string solidFilePath = SolidSettings.GetSettingsFilePathFromDictionaryPath(_realDictionaryPath);
             if (File.Exists(solidFilePath))
             {
-                Settings = LoadSettingsFromExistingFile(solidFilePath); 
+                using (TimingLog.Measure("load settings from " + solidFilePath))
+                    Settings = LoadSettingsFromExistingFile(solidFilePath);
+                TimingLog.Write("settings have {0} markers", Settings.MarkerSettings.Count);
             }
             else
             {
@@ -446,8 +449,12 @@ namespace SolidGui
              */
             f = _realDictionaryPath;
 
-            if (_workingDictionary.Open(f, Settings, _recordFilters))  
+            bool opened;
+            using (TimingLog.Measure("read and check " + f + " (" + new FileInfo(f).Length + " bytes)"))
+                opened = _workingDictionary.Open(f, Settings, _recordFilters);
+            if (opened)
             {
+                TimingLog.Write("{0} records", _workingDictionary.Count);
                 //if (DictionaryProcessed != null) DictionaryProcessed.Invoke(this, EventArgs.Empty);  //unnecessary? -JMC Sep 2014
                 if (saveSettings) Settings.Save(); // Together with one other line, fixes bug #1260
                 return true;

@@ -273,6 +273,7 @@ namespace SolidGui
 
         private void Open(string fileName, string templatePath, bool forceUnicode)
         {
+            TimingLog.StartUserAction("open " + fileName);
             Cursor = Cursors.WaitCursor;
 
             // Starting here, we need to be able to roll the following back if the user cancels the File Open.
@@ -323,12 +324,15 @@ namespace SolidGui
                 // adaptive: makes the next File Open dialog friendlier (during this run; lost on exit) -JMC
             }
 
-            Show(); // needed so that other commands won't be ignored (e.g. so Ctrl+F5 will work, and for #1200) -JMC
+            using (TimingLog.Measure("show the main window"))
+                Show(); // needed so that other commands won't be ignored (e.g. so Ctrl+F5 will work, and for #1200) -JMC
 
-            CheckAndNotify();
+            using (TimingLog.Measure("CheckAndNotify"))
+                CheckAndNotify();
 
             //if (_mainWindowPM.NavigatorModel.ActiveFilter.MoveToFirst()) _sfmEditorView.UpdateViewFromModel();
-            _mainWindowPM.NavigatorModel.MoveToFirst(); // fixes issue #1200 (right pane's top labels empty on command-line launch) -JMC
+            using (TimingLog.Measure("move to the first record"))
+                _mainWindowPM.NavigatorModel.MoveToFirst(); // fixes issue #1200 (right pane's top labels empty on command-line launch) -JMC
             UpdateDisplay(true);
 
         }
@@ -354,6 +358,12 @@ namespace SolidGui
 
         public void UpdateDisplay(bool fullRefresh)  //I'm hoping this parameter allowing a "light refresh" is gentler (set to false). -JMC Sep 2014
         {
+            using (TimingLog.Measure("MainWindowView.UpdateDisplay(" + fullRefresh + ")"))
+                UpdateDisplayTimed(fullRefresh);
+        }
+
+        private void UpdateDisplayTimed(bool fullRefresh)
+        {
             bool canProcess = _mainWindowPM.CanProcessLexicon;
 
             Text = "Solid: ";
@@ -365,23 +375,31 @@ namespace SolidGui
             SetEnabledSpecific(canProcess);
 
             //_recordNavigatorView.Enabled = _mainWindowPM.WorkingDictionary.Count > 0;  
-            _recordNavigatorView.UpdateDisplay();  //Switched to this; might be overkill. -JMC
+            using (TimingLog.Measure("record navigator"))
+                _recordNavigatorView.UpdateDisplay();  //Switched to this; might be overkill. -JMC
 
             SetEnabledGeneral(canProcess);
 
             if (fullRefresh)
             {
-                _mainWindowPM.SfmEditorModel.MoveToFirst(); // Cheap way to "fix" #616 (and #274) -JMC 2013-09
-                _mainWindowPM.NavigatorModel.StartupOrReset();
+                using (TimingLog.Measure("move to the first record again"))
+                {
+                    _mainWindowPM.SfmEditorModel.MoveToFirst(); // Cheap way to "fix" #616 (and #274) -JMC 2013-09
+                    _mainWindowPM.NavigatorModel.StartupOrReset();
+                }
             }
-            _markerSettingsListView.UpdateDisplay(fullRefresh);
+            using (TimingLog.Measure("marker list"))
+                _markerSettingsListView.UpdateDisplay(fullRefresh);
             if (fullRefresh)
             {
-                _filterChooserView.Model.Reset(); // _filterChooserView.Model.ActiveWarningFilter = _filterChooserView.Model.RecordFilters[0];  // Choose the "All Records" filter -JMC 2013-09
-                _filterChooserView.UpdateDisplay(); // adding this helps the lower left pane...
+                using (TimingLog.Measure("choose the All Records filter"))
+                    _filterChooserView.Model.Reset(); // _filterChooserView.Model.ActiveWarningFilter = _filterChooserView.Model.RecordFilters[0];  // Choose the "All Records" filter -JMC 2013-09
+                using (TimingLog.Measure("error filter list"))
+                    _filterChooserView.UpdateDisplay(); // adding this helps the lower left pane...
                 _sfmEditorView.Focus();
             }
-            _sfmEditorView.UpdateViewFromModel();  // JMC:! ...but this doesn't help with the right pane
+            using (TimingLog.Measure("editor"))
+                _sfmEditorView.UpdateViewFromModel();  // JMC:! ...but this doesn't help with the right pane
             //Hide(); Show();
             if (fullRefresh) _sfmEditorView.ContentsBox.Focus(); // possibly redundant -JMC
         
