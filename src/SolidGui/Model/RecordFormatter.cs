@@ -271,6 +271,12 @@ namespace SolidGui.Model
         public void FormatRich(Record rec, MainWindowPM model, RichTextBox rb, IEnumerable<string> highlightMarkers, MarkerTip markerTip)
         {
             highlightMarkers = highlightMarkers ?? new List<string>(); //don't want null
+            long buildStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            int fontForMarkerCalls = TimingLog.FontForMarkerCalls;
+            long fontForMarkerTicks = TimingLog.FontForMarkerTicks;
+            int fontListChecks = TimingLog.FontListChecks;
+            long fontListTicks = TimingLog.FontListTicks;
+            long writingSystemTicks = TimingLog.WritingSystemTicks;
 
             //but might be better/more reassuring to not use tabs at all in flat mode. -JMC
             int tabPosition = ShowIndented ? SfmEditorView.TabPositionFar : SfmEditorView.TabPositionNear;
@@ -360,7 +366,15 @@ namespace SolidGui.Model
 
             }
 
-            rb.Rtf = rtf.ToRtf(PixelsToTwips(tabPosition, dpi));
+            string rtfText = rtf.ToRtf(PixelsToTwips(tabPosition, dpi));
+            TimingLog.Write("build the RTF ({0} characters): {1} ms", rtfText.Length,
+                TimingLog.Ms(System.Diagnostics.Stopwatch.GetTimestamp() - buildStart));
+            TimingLog.Write("  of which fonts: {0} FontForMarker calls took {1} ms in all; inside them, {2} listings of the installed fonts took {3} ms and the writing-system lookups took {4} ms",
+                TimingLog.FontForMarkerCalls - fontForMarkerCalls, TimingLog.Ms(TimingLog.FontForMarkerTicks - fontForMarkerTicks),
+                TimingLog.FontListChecks - fontListChecks, TimingLog.Ms(TimingLog.FontListTicks - fontListTicks),
+                TimingLog.Ms(TimingLog.WritingSystemTicks - writingSystemTicks));
+            using (TimingLog.Measure("put the RTF in the box"))
+                rb.Rtf = rtfText;
         }
 
         private static int PixelsToTwips(int pixels, float dpi)

@@ -106,21 +106,25 @@ namespace SolidGui
 
         private void _PreviousButton_Click(object sender, EventArgs e)
         {
+            TimingLog.StartUserAction("click previous record");
             _model.MoveToPrevious();
         }
 
         private void _nextButton_Click(object sender, EventArgs e)
         {
+            TimingLog.StartUserAction("click next record");
             _model.MoveToNext();
         }
 
         private void _firstButton_Click(object sender, EventArgs e)
         {
+            TimingLog.StartUserAction("click first record");
             _model.MoveToFirst();
         }
 
         private void _lastButton_Click(object sender, EventArgs e)
         {
+            TimingLog.StartUserAction("click last record");
             _model.MoveToLast();
         }
 

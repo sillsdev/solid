@@ -430,7 +430,12 @@ namespace SolidGui.MarkerSettings
 
             if (!_changingFilter)
             {
-                _markerSettingsPm.ActiveMarkerFilter = new MarkerFilter(_dictionary, marker); 
+                TimingLog.StartUserAction("click marker \\" + marker);
+                MarkerFilter filter;
+                using (TimingLog.Measure("build the filter for marker \\" + marker))
+                    filter = new MarkerFilter(_dictionary, marker);
+                TimingLog.Write("{0} records have \\{1}", filter.Count, marker);
+                _markerSettingsPm.ActiveMarkerFilter = filter;
                 // JMC:! why did we create a new one here, but not for the same situation in FilterChooserView, _filterList_SelectedIndexChanged() ?
             }
 

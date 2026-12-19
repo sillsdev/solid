@@ -33,8 +33,9 @@ jobs:
         shell: bash
         if: github.event_name == 'pull_request'
         run: |
+          SHORT_SHA=$(git rev-parse --short ${{ github.event.pull_request.head.sha }})
           echo "VERSION=0.0.1" >> $GITHUB_ENV
-          echo "FULL_VERSION=0.0.1-pr" >> $GITHUB_ENV
+          echo "FULL_VERSION=0.0.1-pr${{ github.event.pull_request.number }}-${SHORT_SHA}" >> $GITHUB_ENV
 
       - name: Validate version format
         run: |

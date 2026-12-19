@@ -161,7 +161,10 @@ namespace SolidGui
             _markerTip.ClearLineMessages();
 
             //The new way, using RecordFormatter (note all the side effects)
-            _model.EditorRecordFormatter.FormatRich(_currentRecord, _model, ContentsBox, HighlightMarkers, _markerTip);  //JMC:! Consider switching to _model.NavigatorModel.ActiveFilter.HighlightMarkers and eliminating the HighlightMarkers property entirely.
+            var firstField = _currentRecord.Fields[0];
+            using (TimingLog.Measure(string.Format("show record \\{0} {1} ({2} fields)", firstField.Marker,
+                       firstField.ValueMaybeUtf8(_model.Settings), _currentRecord.Fields.Count)))
+                _model.EditorRecordFormatter.FormatRich(_currentRecord, _model, ContentsBox, HighlightMarkers, _markerTip);  //JMC:! Consider switching to _model.NavigatorModel.ActiveFilter.HighlightMarkers and eliminating the HighlightMarkers property entirely.
 
             if (lineToScrollTo > 0)  // hopefully will better preserve our cursor. -JMC
             {

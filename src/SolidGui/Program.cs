@@ -23,6 +23,8 @@ namespace SolidGui
         [STAThread]
         static void Main(params string[]args)
         {
+            TimingLog.StartUserAction("start Solid" + (args.Length > 0 ? " with " + args[0] : ""));
+            TimingLog.WriteStartupHeader();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
@@ -35,21 +37,34 @@ namespace SolidGui
                 Settings.Default.Save();
             }
 
-            SetupErrorHandling(); 
-            SetupUsageTracking();
+            using (TimingLog.Measure("error handling and usage tracking"))
+            {
+                SetupErrorHandling();
+                SetupUsageTracking();
+            }
 
             L10NSharp.LocalizationManager.StrictInitializationMode = false;
 
-            Sldr.Initialize();
+            using (TimingLog.Measure("Sldr.Initialize"))
+                Sldr.Initialize();
 
-            MainWindowPM model = new MainWindowPM();  
-            MainWindowView form = new MainWindowView(model);
-            form.BindModels(model);
+            MainWindowPM model;
+            MainWindowView form;
+            using (TimingLog.Measure("create the main window"))
+            {
+                model = new MainWindowPM();
+                form = new MainWindowView(model);
+                form.BindModels(model);
+            }
 
+            using (TimingLog.Measure("KeyboardController.Initialize"))
+                KeyboardController.Initialize();  //TODO: verify that calling this repeatedly is ok -JMC
 
-            KeyboardController.Initialize();  //TODO: verify that calling this repeatedly is ok -JMC
-
-            if (args.Length > 0) TryToOpen(args[0], model, form);           
+            if (args.Length > 0)
+            {
+                using (TimingLog.Measure("open the file named on the command line"))
+                    TryToOpen(args[0], model, form);
+            }
 
             //form.UpdateDisplay();
             try

@@ -237,7 +237,8 @@ namespace SolidGui.Model
                 return;
             }
 
-            openArguments.FilterSet.EndBuild();
+            using (TimingLog.Measure("background: finish building the error filters"))
+                openArguments.FilterSet.EndBuild();
         }
 
         private void ReadDictionary(ProgressState progressState, DictionaryOpenArguments openArguments)
@@ -246,6 +247,8 @@ namespace SolidGui.Model
 
             SfmLexEntry.ResetCounter();
 
+            var readStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            int recordsRead = 0;
             var processes = new List<IProcess>();
             processes.Add(new ProcessEncoding(openArguments.SolidSettings));
             processes.Add(new ProcessStructure(openArguments.SolidSettings));
@@ -259,6 +262,10 @@ namespace SolidGui.Model
                     // Partly done. But maybe should do this: divide elapsed time by what "should" have elapsed, then make a new (separate) estimate using that multiplier. -JMC 2013-09
                     progressState.NumberOfStepsCompleted += 1; 
 
+                    recordsRead++;
+                    if (recordsRead % 1000 == 0)
+                        TimingLog.Write("background reading: {0} records after {1} ms", recordsRead,
+                            TimingLog.Ms(System.Diagnostics.Stopwatch.GetTimestamp() - readStart));
                     SfmLexEntry lexEntry = SfmLexEntry.CreateFromReaderFields(reader.Fields);
                     var recordReport = new SolidReport();
                     foreach (IProcess process in processes)
@@ -316,7 +323,8 @@ namespace SolidGui.Model
                 openArguments.SolidSettings = solidSettings;
 
                 dlg.ProgressState.Arguments = openArguments;
-                dlg.ShowDialog();
+                using (TimingLog.PauseIdleTiming())
+                    dlg.ShowDialog();
                 if (dlg.ProgressStateResult != null && dlg.ProgressStateResult.ExceptionThatWasEncountered != null)
                 {
                     SIL.Reporting.ErrorReport.ReportNonFatalException(dlg.ProgressStateResult.ExceptionThatWasEncountered);  
