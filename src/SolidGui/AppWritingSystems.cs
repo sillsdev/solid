@@ -24,9 +24,11 @@ namespace SolidGui
         /// Every Contains(), Get() and TryGet() of the global repository lists and checks every .ldml file in the shared
         /// writing system folder, which takes about half a second when that folder holds a few hundred files,
         /// and Solid looks up the writing system of each marker every time it displays a record.
-        /// Call Lookup.Clear() after anything that can add or change writing systems.
+        /// Another program, or another Solid, can change the shared folder, so Solid clears Lookup whenever it opens a
+        /// dictionary. Call Lookup.Clear() also after anything in Solid that can add or change writing systems.
+        /// Tests replace Lookup with one that counts the repository's lookups.
         /// </summary>
-        public static WritingSystemLookup Lookup { get; } =
+        public static WritingSystemLookup Lookup { get; set; } =
             new WritingSystemLookup(id => WritingSystems.TryGet(id, out WritingSystemDefinition definition) ? definition : null);
     }
 
