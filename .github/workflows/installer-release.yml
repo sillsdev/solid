@@ -19,14 +19,25 @@ jobs:
         with:
           fetch-depth: '0'
 
-      - name: Set VERSION (e.g. 1.0.0) and FULL_VERSION (e.g. 1.0.0-abcdef4)
+      # A tag vN.N.N makes a draft release to check and publish by hand.
+      # A tag vN.N.N-beta.N makes a pre-release and publishes it at once.
+      # Either way, the release notes are the section of CHANGELOG.md headed "## N.N.N".
+      - name: Set VERSION (e.g. 1.2.0), LABEL (e.g. 1.2.0-beta.1), FULL_VERSION (e.g. 1.2.0-beta.1-abcdef4) and BETA
         if: github.event_name != 'pull_request'
         run: |
-          VERSION="${GITHUB_REF#refs/tags/v}"
+          LABEL="${GITHUB_REF#refs/tags/v}"
+          VERSION="${LABEL%%-*}"
           SHORT_SHA=$(git rev-parse --short HEAD)
-          FULL_VERSION="${VERSION}-${SHORT_SHA}"
+          echo "LABEL=${LABEL}" >> $GITHUB_ENV
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
-          echo "FULL_VERSION=${FULL_VERSION}" >> $GITHUB_ENV
+          echo "FULL_VERSION=${LABEL}-${SHORT_SHA}" >> $GITHUB_ENV
+          if [[ "${LABEL}" == "${VERSION}" ]]; then
+            echo "BETA=false" >> $GITHUB_ENV
+            echo "RELEASE_NAME=Solid ${VERSION}" >> $GITHUB_ENV
+          else
+            echo "BETA=true" >> $GITHUB_ENV
+            echo "RELEASE_NAME=Solid ${VERSION} beta ${LABEL##*.}" >> $GITHUB_ENV
+          fi
         shell: bash
 
       - name: set fake version for PR
@@ -34,7 +45,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           echo "VERSION=0.0.1" >> $GITHUB_ENV
+          echo "LABEL=0.0.1-pr" >> $GITHUB_ENV
           echo "FULL_VERSION=0.0.1-pr" >> $GITHUB_ENV
+          echo "BETA=false" >> $GITHUB_ENV
 
       - name: Validate version format
         run: |
@@ -42,6 +55,21 @@ jobs:
             echo "Error: Version = '${VERSION}' format is incorrect. It should match N.N.N where N is an integer."
             exit 1
           fi
+          if [[ "${BETA}" == "true" && ! "${LABEL}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+            echo "Error: tag 'v${LABEL}' is incorrect. A beta tag should look like v1.2.0-beta.1."
+            exit 1
+          fi
+        shell: bash
+
+      - name: Get the release notes for ${{ env.VERSION }} from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
+        run: |
+          awk -v heading="## ${VERSION}" '$0 == heading {found=1; next} found && /^## / {exit} found {print}' CHANGELOG.md > release-notes.md
+          if [[ ! -s release-notes.md ]]; then
+            echo "Error: CHANGELOG.md has no section headed '## ${VERSION}'."
+            exit 1
+          fi
+          cat release-notes.md
         shell: bash
 
       - name: Cache NuGet packages
@@ -84,7 +112,7 @@ jobs:
         shell: powershell
 
       - name: Build Installer
-        run: iscc /DMyAppVersion=${{ env.VERSION }} installer/setup.iss
+        run: iscc /DMyAppVersion=${{ env.VERSION }} /DMyAppVersionLabel=${{ env.LABEL }} installer/setup.iss
 
       - uses: actions/upload-artifact@v4
         with:
@@ -103,7 +131,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ env.RELEASE_NAME }}
           files: installer/Output/SolidInstaller*.exe
-          body: |
-            Release for version ${{ github.ref }}
-          draft: true
+          body_path: release-notes.md
+          generate_release_notes: true
+          prerelease: ${{ env.BETA == 'true' }}
+          draft: ${{ env.BETA != 'true' }}
