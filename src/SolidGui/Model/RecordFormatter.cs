@@ -264,29 +264,19 @@ namespace SolidGui.Model
 
         private readonly Font _defaultFont = new Font(FontFamily.GenericSansSerif, 13);
         private readonly Font _highlightMarkerFont = new Font(FontFamily.GenericSansSerif, 13, FontStyle.Bold);
-        private readonly Font _underlined = new Font(FontFamily.GenericSansSerif, 13, FontStyle.Underline);
 
         // Using current settings, format the record that is passed in AS RICH TEXT.
         // Effect is the side effects on all but the first two parameters.
-        // Warning: this APPENDS, so you should typically pass in an empty rb.
+        // This replaces the whole contents of rb with one assignment to rb.Rtf; see RtfBuilder for why.
         public void FormatRich(Record rec, MainWindowPM model, RichTextBox rb, IEnumerable<string> highlightMarkers, MarkerTip markerTip)
         {
-
-            //var report = new Dictionary<int, string>();
             highlightMarkers = highlightMarkers ?? new List<string>(); //don't want null
 
-            rb.SelectionFont = _defaultFont;
-            rb.SelectionColor = _defaultTextColor;
-
-            if (ShowIndented)
-            {
-                SfmEditorView.TabPosition = SfmEditorView.TabPositionFar;
-            }
-            else
-            {
-                SfmEditorView.TabPosition = SfmEditorView.TabPositionNear;
-                    //but might be better/more reassuring to not use tabs at all in flat mode. -JMC
-            }
+            //but might be better/more reassuring to not use tabs at all in flat mode. -JMC
+            int tabPosition = ShowIndented ? SfmEditorView.TabPositionFar : SfmEditorView.TabPositionNear;
+            float dpi = rb.DeviceDpi;
+            var rtf = new RtfBuilder();
+            var fontForMarker = new Dictionary<string, Font>();
 
             int lineNumber = 0;
             foreach (SfmFieldModel field in rec.Fields)
@@ -295,40 +285,24 @@ namespace SolidGui.Model
                 if (!ShowInferred && field.Inferred) continue;
                 bool isUnicode = (SfmFieldModel.IsUnicode(field.Marker, model.Settings));
 
-                rb.SelectionFont = _defaultFont;
-                rb.SelectionColor = _defaultTextColor;
-
                 // 1) Indentation
                 if (ShowIndented)
                 {
-                    /* // add leading spaces
-                    string indentation = "";
-                    indentation = getIndent(field);
-                    rb.AppendText(indentation);
-                    */
-
-                    // Add indent. This gets rid of the problematic leading spaces. -JMC Mar 2014
-                    rb.SelectionIndent = GetIndentPixels(field);
+                    rtf.SetParagraphIndent(PixelsToTwips(GetIndentPixels(field), dpi));
                 }
 
                 string markerPrefix = GetSlash(field);
                 string marker = GetMarker(field);
 
                 // 2) Marker
-                //marker = marker.Trim(new[] { '_' });  //I think this was being trimmed off because the old parser detected the header based on leading underscores. -JMC 2013-10
-                //JMC:! Remove this Trim? It can misalign find/replace, and don't think \se_ is the same as \se  -JMC Mar 2014
-
-                if (highlightMarkers.Contains(field.Marker))
-                {
-                    rb.SelectionFont = _highlightMarkerFont;
-                }
+                Font markerFont = highlightMarkers.Contains(field.Marker) ? _highlightMarkerFont : _defaultFont;
+                Color markerColor = _defaultTextColor;
 
                 //Color the markers, and add super tooltip messages. Also check for encoding issues.
-                if (field == null) break;
                 if (field.Inferred)
                 {
                     markerTip.AddLineMessage(lineNumber, "Inferred");
-                    rb.SelectionColor = _inferredTextColor;
+                    markerColor = _inferredTextColor;
                 }
 
                 bool encodingIssue = false;
@@ -343,38 +317,40 @@ namespace SolidGui.Model
                     }
                     else if (reportEntry.EntryType == SolidReport.EntryType.StructureKickout)
                     {
-                        rb.SelectionColor = _suggestionTextColor;
+                        markerColor = _suggestionTextColor;
                     }
                     else
                     {
                         structuralError = true;
                     }
                 }
-                if (structuralError) rb.SelectionColor = _errorTextColor;
-                rb.AppendText(markerPrefix + marker);
-                rb.SelectionColor = _defaultTextColor;
+                if (structuralError) markerColor = _errorTextColor;
+                rtf.Append(markerPrefix + marker, markerFont, markerColor);
 
                 // 3) separator, value, closers, and Trailing Whitespace 
                 string sep = GetSeparator(field);
-                // rb.SelectionFont = _underlined;  // just for grins (might look ok dashed/dotted; probably not. -JMC
-                rb.AppendText(sep);
+                rtf.Append(sep, markerFont, _defaultTextColor);
 
-                rb.SelectionFont = model.SfmEditorModel.FontForMarker(field.Marker) ?? _defaultFont;
+                Font valueFont;
+                if (!fontForMarker.TryGetValue(field.Marker, out valueFont))
+                {
+                    valueFont = model.SfmEditorModel.FontForMarker(field.Marker) ?? _defaultFont;
+                    fontForMarker[field.Marker] = valueFont;
+                }
+                Color valueColor;
                 if (encodingIssue)
                 {
-                    rb.SelectionColor = isUnicode ? _errorTextColor : _reminderTextColor;
+                    valueColor = isUnicode ? _errorTextColor : _reminderTextColor;
                 }
                 else
                 {
-                    rb.SelectionColor = isUnicode ? _defaultTextColor : _legacyTextColor;
+                    valueColor = isUnicode ? _defaultTextColor : _legacyTextColor;
                 }
                 string displayValue = GetValue(field, model.Settings);
-                rb.AppendText(displayValue);  
-                rb.SelectionColor = _defaultTextColor;
+                rtf.Append(displayValue, valueFont, valueColor);
 
                 string closers = GetClosers(field);
-                rb.AppendText(closers);
-                rb.AppendText(field.Trailing);
+                rtf.Append(closers + field.Trailing, valueFont, _defaultTextColor);
 
                 int inc = (sep + displayValue + field.Trailing).Count(x => x == '\n'); //count the number of newlines in this field
                 lineNumber += inc;
@@ -383,6 +359,13 @@ namespace SolidGui.Model
                 // the richtextbox will force \n regardless. -JMC
 
             }
+
+            rb.Rtf = rtf.ToRtf(PixelsToTwips(tabPosition, dpi));
+        }
+
+        private static int PixelsToTwips(int pixels, float dpi)
+        {
+            return (int)Math.Round(pixels * 1440 / dpi);
         }
 
 

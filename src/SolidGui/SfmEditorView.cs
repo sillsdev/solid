@@ -15,7 +15,6 @@ namespace SolidGui
     public partial class SfmEditorView : UserControl
     {
         private const int _leftMarigin = 20;
-        private readonly RichTextBox _contentsBoxDB; // Cheap double buffer for the ContentsBox
 
         private readonly MarkerTip _markerTip;
 
@@ -31,8 +30,6 @@ namespace SolidGui
             _currentRecord = null;
             InitializeComponent();
             // JMC: Add a call here to KeyboardController.Register() ? Would need some smarts for determining what field the cursor is in.
-            _contentsBoxDB = new RichTextBox();
-            _contentsBoxDB.Visible = false;
             ContentsBox.TextChanged -= _contentsBox_TextChanged;
             ContentsBox.SelectionIndent = _leftMarigin;
             _markerTip = new MarkerTip(ContentsBox, components);
@@ -44,12 +41,6 @@ namespace SolidGui
 
         public const int TabPositionNear = 50;
         public const int TabPositionFar = 130;
-        private static int _tabPosition = TabPositionFar;
-        public static int TabPosition
-        {
-            get { return _tabPosition; }
-            set { _tabPosition = value; }
-        }
 
         public IEnumerable<string> HighlightMarkers{ get; set;}
         public event EventHandler RecordTextChanged;
@@ -157,8 +148,6 @@ namespace SolidGui
 
         public void DisplayEachFieldInCurrentRecord(int lineToScrollTo)
         {
-            // Note: This uses a non visible control to render in, and then copies the RTF to the visible control.
-            // This prevents undesirable visual effects caused by moving the selection point in the visible control.
             ContentsBox.TextChanged -= _contentsBox_TextChanged;
 
             if (_currentRecord == null || _currentRecord.Fields.Count < 1 || _currentRecord.Fields[0] == null)
@@ -170,16 +159,9 @@ namespace SolidGui
             ContentsBox.Visible = true;
             
             _markerTip.ClearLineMessages();
-            _contentsBoxDB.Clear();
-            _contentsBoxDB.SelectAll();
-            _contentsBoxDB.SelectionTabs = new[] { _tabPosition };
-
 
             //The new way, using RecordFormatter (note all the side effects)
-            _model.EditorRecordFormatter.FormatRich(_currentRecord, _model, _contentsBoxDB, HighlightMarkers, _markerTip);  //JMC:! Consider switching to _model.NavigatorModel.ActiveFilter.HighlightMarkers and eliminating the HighlightMarkers property entirely.
-
-            // Copy the buffer to the real control.
-            ContentsBox.Rtf = _contentsBoxDB.Rtf;
+            _model.EditorRecordFormatter.FormatRich(_currentRecord, _model, ContentsBox, HighlightMarkers, _markerTip);  //JMC:! Consider switching to _model.NavigatorModel.ActiveFilter.HighlightMarkers and eliminating the HighlightMarkers property entirely.
 
             if (lineToScrollTo > 0)  // hopefully will better preserve our cursor. -JMC
             {
@@ -195,15 +177,6 @@ namespace SolidGui
                 // I'm guessing this was a workaround for auto-scroll. Might work, given a unique (i.e. safe to remove) mark. -JMC
                 //ContentsBox.SelectionStart = (foundProcessingMark) ? currentPosition - 1 : 0; 
             }
-            
-            /*
-            // Temporary check
-            string plain = _model.EditorRecordFormatter.FormatPlain(_currentRecord, _model.Settings);
-            if (_contentsBoxDB.Text != plain)
-            {
-                throw new Exception("RecordFormatter failed to provide an identical copy for Find/Replace.\nXX" + _contentsBoxDB.Text + "XX" + plain + "XX");
-            }
-             */
 
             ContentsBox.TextChanged += _contentsBox_TextChanged;
         }
