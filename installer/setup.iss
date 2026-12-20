@@ -6,6 +6,9 @@ EnableISX=true
 #ifndef MyAppVersion
 #define MyAppVersion "1.0.0"
 #endif
+#ifndef MyAppVersionLabel
+#define MyAppVersionLabel MyAppVersion
+#endif
 
 #define MyAppPublisher "SIL International"
 #define MyAppURL "http://software.sil.org/solid"
@@ -29,7 +32,7 @@ DisableReadyPage=yes
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 LicenseFile=license.rtf
-OutputBaseFilename=SolidInstaller-{AppVersion}
+OutputBaseFilename=SolidInstaller-{#MyAppVersionLabel}
 Compression=lzma
 SolidCompression=yes
 ;WizardImageFile=compiler:WIZMODERNIMAGE-IS.BMP
