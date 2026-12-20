@@ -212,10 +212,9 @@ namespace SolidGui
             // Get the default font information from the writing system.
             if (!String.IsNullOrEmpty(writingSystemId))
             {
-                IWritingSystemRepository repository = AppWritingSystems.WritingSystems;
-                if (repository.Contains(writingSystemId))
+                WritingSystemDefinition definition = AppWritingSystems.Lookup.Find(writingSystemId);
+                if (definition != null)
                 {
-                    WritingSystemDefinition definition = repository.Get(writingSystemId);
                     fontSize = (definition.DefaultFontSize < 10) ? 10 : definition.DefaultFontSize;
                     if (definition.DefaultFont != null)
                         return new Font(definition.DefaultFont.Name, fontSize);

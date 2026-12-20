@@ -204,13 +204,8 @@ namespace SolidGui.MarkerSettings
                 return "??";
             }
 
-            IWritingSystemRepository repository = AppWritingSystems.WritingSystems;
-            if (!repository.Contains(writingSystemId))
-            {
-                return writingSystemId;
-            }
-            WritingSystemDefinition definition = repository.Get(writingSystemId);
-            return (definition != null) ? definition.DisplayLabel : "??";
+            WritingSystemDefinition definition = AppWritingSystems.Lookup.Find(writingSystemId);
+            return (definition != null) ? definition.DisplayLabel : writingSystemId;
         }
 
         private string MakeMappingLinkLabel(SolidMarkerSetting.MappingType type, SolidMarkerSetting markerSetting)

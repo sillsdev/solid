@@ -69,6 +69,7 @@ namespace SolidGui.Setup
         {
             var dialog = new WritingSystemSetupDialog(model);
             dialog.ShowDialog(ParentForm);
+            AppWritingSystems.Lookup.Clear();
         }
 
         private void OnApply_Click(object sender, EventArgs e)
